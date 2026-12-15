@@ -15,11 +15,8 @@ Ambas máquinas virtuales están conectadas en **Red interna (`intnet`)** para t
 
 
 | Equipo | Sistema operativo | Rol | IP / Máscara | DNS |
-
 | --- | --- | --- | --- | --- |
-
 | `DC01` | Windows Server 2025 Standard (Eval) | Controlador de dominio (AD DS + DNS) | `192.168.10.10/24` | `127.0.0.1` |
-
 | `PC-USUARIO01` | Windows 11 Enterprise LTSC (Eval) | Cliente de dominio | `192.168.10.20/24` | `192.168.10.10` |
 
 

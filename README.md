@@ -2,15 +2,17 @@
 
 
 
-Armé este laboratorio en VirtualBox para practicar la instalación de un Controlador de Dominio en Windows Server y resolver tareas habituales de Mesa de Ayuda (gestión de usuarios, permisos de carpetas en red y políticas de grupo) en una PC cliente con Windows 11.
+Armé este laboratorio en VirtualBox para practicar la instalación de un Controlador de Dominio en Windows Server, la unión de un equipo cliente Windows 11 al dominio y la resolución de tareas habituales de Mesa de Ayuda (gestión de usuarios, permisos de carpetas compartidas y políticas de grupo).
 
 
 
-## Entorno y red
+## Entorno / Topología
 
 
 
-Ambas máquinas virtuales están conectadas en **Red interna (`intnet`)** para trabajar en una LAN aislada.
+- **Herramienta:** VirtualBox (ambas máquinas virtuales conectadas en **Red interna (`intnet`)** para trabajar en una LAN aislada).
+
+- **Dominio:** `empresa.local` (`EMPRESA`)
 
 
 
@@ -21,118 +23,90 @@ Ambas máquinas virtuales están conectadas en **Red interna (`intnet`)** para t
 
 
 
-- **Dominio:** `empresa.local` (`EMPRESA`)
+![AD DS y DNS activos en DC01](images/01-dc01-ad-dns-activo.png)
 
 
 
-## 1. Instalación del controlador de dominio (DC01)
+## Configuración realizada
 
 
 
-- Cambié el nombre del servidor a `DC01` y configuré la IP estática `192.168.10.10`.
+1. **Instalación y promoción del Controlador de Dominio (`DC01`):**
 
-- Instalé el rol **Servicios de dominio de Active Directory (AD DS)** desde el Administrador del servidor.
+   - Cambié el nombre del servidor a `DC01` y configuré la IP estática `192.168.10.10/24`.
 
-- Promoví el servidor creando el nuevo bosque `empresa.local` con DNS integrado.
+   - Instalé el rol **Servicios de dominio de Active Directory (AD DS)** desde el Administrador del servidor y promoví el equipo creando el nuevo bosque `empresa.local` con DNS integrado.
 
+2. **Estructura en Active Directory:**
 
+   - En *Usuarios y equipos de Active Directory* creé las Unidades Organizativas (OUs): `Soporte_IT`, `Administracion`, `Ventas` y `Equipos_Corporativos`.
 
-![AD DS y DNS en DC01](images/01-dc01-ad-dns-activo.png)
+   - Creé los grupos de seguridad globales `GRP_Soporte_IT`, `GRP_Administracion` y `GRP_Ventas`.
 
+   - Creé los usuarios de prueba `vnieto` (Soporte IT), `jperez` (Administración) y `mlopez` (Ventas), sumando cada uno a su grupo correspondiente.
 
+3. **Unión del equipo cliente (`PC-USUARIO01`) al dominio:**
 
-## 2. Estructura en Active Directory
+   - Configuré la IP estática `192.168.10.20/24` y apunté el servidor DNS preferido a `192.168.10.10`.
 
+   - Uní el equipo a `empresa.local` con credenciales de administrador del dominio y moví el objeto `PC-USUARIO01` desde `Computers` hacia la OU `Equipos_Corporativos`.
 
+4. **Resolución de tickets de Soporte N1:**
 
-En *Usuarios y equipos de Active Directory* armé una estructura básica separada por áreas:
+   - **Ticket 1 (Reseteo de contraseña):** desde *Usuarios y equipos de AD* restablecí la clave de `jperez` asignando una contraseña temporal y marcando *"El usuario debe cambiar la contraseña en el siguiente inicio de sesión"*.
 
+   - **Ticket 2 (Carpeta compartida por grupo):** creé `C:\Compartido_Administracion` en `DC01`, quité al grupo `Todos` en *Uso compartido avanzado* y otorgué permisos de lectura y escritura únicamente a `GRP_Administracion` (tanto en uso compartido como en NTFS).
 
+   - **Ticket 3 (Política de grupo - GPO):** en *Administración de directivas de grupo* creé y vinculé `GPO_Bloquear_Panel_Control` sobre la OU `Administracion`, habilitando `Configuración de usuario > Directivas > Plantillas administrativas > Panel de control > Prohibir el acceso a Configuración de PC y al Panel de control`.
 
-- **OUs:** `Soporte_IT`, `Administracion`, `Ventas` y `Equipos_Corporativos`.
 
-- **Grupos de seguridad (globales):** `GRP_Soporte_IT`, `GRP_Administracion` y `GRP_Ventas`.
 
-- **Usuarios de prueba:** `vnieto` (Soporte IT), `jperez` (Administración) y `mlopez` (Ventas), cada uno sumado a su grupo correspondiente.
+## Pruebas y resultados
 
 
 
-![Estructura de OUs, grupos y usuarios](images/02-estructura-ou-usuarios.png)
+- **Verificación de estructura en `DC01`:** confirmé las OUs bajo `empresa.local`, los grupos de seguridad y los usuarios creados en *Usuarios y equipos de Active Directory*.
 
 
 
-## 3. Unión del cliente al dominio
+![Estructura de OUs, grupos y usuarios en Active Directory](images/02-estructura-ou-usuarios.png)
 
 
 
-- En `PC-USUARIO01` configuré la IP `192.168.10.20` y apunté el DNS primario al servidor (`192.168.10.10`).
+- **Validación del cliente unido al dominio (`PC-USUARIO01`):** probé la resolución DNS con `nslookup empresa.local`, inicié sesión con `EMPRESA\jperez` y verifiqué el usuario y nombre de equipo con `whoami` (`empresa\jperez`) y `hostname` (`PC-USUARIO01`).
 
-- Verifiqué que resolviera el dominio con `nslookup empresa.local`.
 
-- Uní el equipo a `empresa.local` usando credenciales de administrador del dominio y luego moví `PC-USUARIO01` desde `Computers` hacia la OU `Equipos_Corporativos`.
 
-- Inicié sesión con `EMPRESA\jperez` y validé usuario y nombre de equipo desde consola (`whoami` y `hostname`).
+![Validación de usuario de dominio y equipo en PC-USUARIO01](images/03-cliente-unido-dominio.png)
 
 
 
-![Validación de usuario y equipo en el dominio](images/03-cliente-unido-dominio.png)
+- **Validación de los tickets de soporte en `PC-USUARIO01`:**
 
+  - **Ticket 1:** al iniciar sesión con `jperez` usando la clave temporal, Windows obligó a definir una contraseña nueva antes de ingresar al escritorio.
 
+  - **Ticket 2:** logueada como `jperez`, accedí a `\\192.168.10.10\Compartido_Administracion` y comprobé que podía abrir y editar archivos dentro de la carpeta.
 
-## 4. Casos de soporte probados
+  - **Ticket 3:** forcé la actualización de directivas con `gpupdate /force`, confirmé la aplicación de `GPO_Bloquear_Panel_Control` mediante `gpresult /r` y verifiqué el mensaje de restricción al intentar abrir el Panel de Control.
 
 
 
-### Ticket 1: Reseteo de contraseña (`jperez`)
+![Verificación de GPO aplicada con gpresult /r](images/04-gpo-gpresult.png)
 
 
 
-- **Caso:** El usuario olvidó su clave y no puede iniciar sesión.
+![Restricción aplicada al intentar abrir el Panel de Control](images/05-gpo-restriccion-panel.png)
 
-- **Qué hice:** Desde *Usuarios y equipos de AD* restablecí la contraseña asignando una clave temporal y marqué *"El usuario debe cambiar la contraseña en el siguiente inicio de sesión"*.
 
-- **Prueba:** Al loguearme con `jperez` en `PC-USUARIO01`, Windows forzó la creación de una contraseña nueva antes de cargar el escritorio.
 
+## Notas / Problemas resueltos
 
 
-### Ticket 2: Carpeta compartida solo para Administración
 
+- En VirtualBox tuve que cambiar la configuración de las máquinas virtuales a modo **Experto** para que apareciera la opción de *Red interna*.
 
+- Elegí **Windows 11 Enterprise LTSC** para el cliente porque consume menos recursos y evita el inicio de sesión obligatorio con cuenta Microsoft.
 
-- **Caso:** Se solicita una carpeta en red accesible únicamente para el sector de Administración.
+- Después de promover `DC01`, los paneles de `AD DS` y `DNS` tardaron unos minutos en mostrarse en el *Administrador del servidor* (aunque ya estaban disponibles en el menú *Herramientas*); tras esperar a que terminaran de cargar y actualizar la vista aparecieron en estado activo.
 
-- **Qué hice:** Creé `C:\Compartido_Administracion` en `DC01`. En *Uso compartido avanzado* quité al grupo `Todos` y agregué `GRP_Administracion` con permisos de lectura y escritura; verifiqué lo mismo en la pestaña *Seguridad* (NTFS).
-
-- **Prueba:** Desde `PC-USUARIO01` (logueada como `jperez`) accedí vía `\\192.168.10.10\Compartido_Administracion` y comprobé que podía abrir y editar archivos.
-
-
-
-### Ticket 3: Bloqueo del Panel de Control por GPO
-
-
-
-- **Caso:** Restringir el acceso al Panel de Control y Configuración del sistema a los usuarios de Administración.
-
-- **Qué hice:** En *Administración de directivas de grupo* creé y vinculé `GPO_Bloquear_Panel_Control` sobre la OU `Administracion`, habilitando `Configuración de usuario > Directivas > Plantillas administrativas > Panel de control > Prohibir el acceso a Configuración de PC y al Panel de control`.
-
-- **Prueba:** Forcé la política en el cliente con `gpupdate /force`, verifiqué que se aplicara con `gpresult /r` y confirmé el bloqueo al intentar abrir el Panel de Control.
-
-
-
-![Verificación de GPO con gpresult](images/04-gpo-gpresult.png)
-
-
-
-![Restricción aplicada en Panel de Control](images/05-gpo-restriccion-panel.png)
-
-
-
-## Notas del lab
-
-
-
-- En VirtualBox tuve que pasar la configuración de las VMs a modo **Experto** para que apareciera la opción de *Red interna*.
-
-- Usé **Windows 11 Enterprise LTSC** en el cliente porque consume menos recursos y evita el inicio de sesión obligatorio con cuenta Microsoft.
-
-- Después de promover `DC01`, los paneles de AD DS y DNS tardaron unos minutos en mostrarse en el *Administrador del servidor*, aunque ya estaban activos desde el menú *Herramientas*.
+- Al probar el acceso a la carpeta compartida inicialmente recibí un error por escribir la ruta de red con una sola barra invertida (`\192.168.10.10\...`); al corregirla a formato UNC con doble barra (`\\192.168.10.10\Compartido_Administracion`) accedió normalmente.
